@@ -1,3 +1,4 @@
+import { resolveStreamUrl } from "@/lib/resolve";
 import { getStation } from "@/lib/stations";
 
 export const runtime = "nodejs";
@@ -10,11 +11,13 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
   if (!station) return new Response("Unknown station", { status: 404 });
   if (!station.streamUrl) return new Response("Stream URL not configured", { status: 503 });
 
-  const upstream = await fetch(station.streamUrl, {
-    headers: { "User-Agent": "JakartaRadio/0.1" },
-    signal: req.signal,
-    cache: "no-store",
-  }).catch(() => null);
+  const open = (u: string) =>
+    fetch(u, { headers: { "User-Agent": "JakartaRadio/0.1" }, signal: req.signal, cache: "no-store" }).catch(() => null);
+
+  let upstream = await open(await resolveStreamUrl(station.streamUrl));
+  if (!upstream || !upstream.ok || !upstream.body) {
+    upstream = await open(await resolveStreamUrl(station.streamUrl, true)); // token expired: retry once
+  }
 
   if (!upstream || !upstream.ok || !upstream.body) {
     return new Response("Upstream unavailable", { status: 502 });

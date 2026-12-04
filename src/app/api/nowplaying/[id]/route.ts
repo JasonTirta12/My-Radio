@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getStation } from "@/lib/stations";
 import { readIcyTitle, splitTitle, looksLikeSong } from "@/lib/icy";
+import { lookupSong } from "@/lib/cover";
 import { fingerprintStream } from "@/lib/fingerprint";
 
 export const runtime = "nodejs";
@@ -11,6 +12,7 @@ type NowPlaying = {
   title: string | null;
   album?: string;
   cover?: string;
+  url?: string;
   source: "icy" | "fingerprint" | "none";
   updatedAt: number;
 };
@@ -35,7 +37,10 @@ export async function GET(_: Request, { params }: { params: Promise<{ id: string
   const icy = await readIcyTitle(station.streamUrl);
   if (looksLikeSong(icy.title)) {
     const { artist, title } = splitTitle(icy.title);
-    const result: NowPlaying = { artist, title, source: "icy", updatedAt: Date.now() };
+    const { swapped, ...info } = (await lookupSong(artist, title)) ?? {};
+    const result: NowPlaying = swapped && artist
+      ? { artist: title, title: artist, ...info, source: "icy", updatedAt: Date.now() }
+      : { artist, title, ...info, source: "icy", updatedAt: Date.now() };
     cache.set(id, result);
     return NextResponse.json(result);
   }
@@ -43,8 +48,9 @@ export async function GET(_: Request, { params }: { params: Promise<{ id: string
   // 2) Fingerprint fallback
   if (station.fingerprintFallback) {
     const fp = await fingerprintStream(station.streamUrl);
+    const info = fp && (fp.cover ? null : await lookupSong(fp.artist, fp.title));
     const result: NowPlaying = fp
-      ? { artist: fp.artist, title: fp.title, album: fp.album, cover: fp.cover, source: "fingerprint", updatedAt: Date.now() }
+      ? { artist: fp.artist, title: fp.title, album: fp.album, cover: fp.cover, ...info, source: "fingerprint", updatedAt: Date.now() }
       : { artist: null, title: null, source: "none", updatedAt: Date.now() };
     cache.set(id, result);
     return NextResponse.json(result);
