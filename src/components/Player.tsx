@@ -308,7 +308,7 @@ export default function Player({ stations, categories }: { stations: Station[]; 
         </svg>
       </button>
       <aside className="side">
-        <div className="brand">Radio<b>.</b>Jakarta</div>
+        <div className="brand">Radio<b>.</b>Kita</div>
         <nav>
           {nav({ kind: "all" }, "All stations", stations.length)}
           {nav({ kind: "fav" }, "Favorites", favs.length)}
@@ -372,7 +372,7 @@ export default function Player({ stations, categories }: { stations: Station[]; 
               <p>{current ? (np?.artist ? nice(np.artist) : np ? `${current.name} ${current.frequency}` : "") : "Choose one below"}</p>
               {error && <p className="err">{error}</p>}
             </div>
-            <div className="apple-badge"><span className={`eq ${playing ? "on" : ""}`}><i /><i /><i /><i /></span>{current ? `${playing ? "Live" : "Paused"} · ${current.name} ${current.frequency}` : "Radio Jakarta"}</div>
+            <div className="apple-badge"><span className={`eq ${playing ? "on" : ""}`}><i /><i /><i /><i /></span>{current ? `${playing ? "Live" : "Paused"} · ${current.name} ${current.frequency}` : "Radio Kita"}</div>
             <div className="apple-ctrl">
               <button className="big" onClick={toggle} disabled={!current} aria-label={playing ? "Pause" : "Play"}>
                 {playing ? (

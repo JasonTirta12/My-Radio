@@ -1,6 +1,6 @@
-# Radio Jakarta
+# Radio Kita
 
-Next.js app that streams Jakarta radio stations and shows the song playing.
+Next.js app that streams Indonesian radio stations and shows the song playing.
 
 ## Run
 ```bash

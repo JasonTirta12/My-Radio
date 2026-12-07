@@ -2,8 +2,8 @@ import "./globals.css";
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
-  title: "Radio Jakarta",
-  description: "Stream Jakarta radio stations and see what song is playing.",
+  title: "Radio Kita",
+  description: "Stream Indonesian radio stations and see what song is playing.",
 };
 
 export const viewport = { width: "device-width", initialScale: 1 };
