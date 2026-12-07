@@ -133,9 +133,14 @@ export default function Player({ stations, categories }: { stations: Station[]; 
     });
   }
 
-  // Dock shows only the top 3 stations (the playing one stays visible).
+  // Dock: 3 random stations at start; the station you play jumps to the far left.
   const playable = stations.filter((x) => x.streamUrl);
-  const dockStations = playable.slice(0, 3).map((x, i) => (i === 2 && current && !playable.slice(0, 3).some((y) => y.id === current.id) ? current : x));
+  const [dockIds, setDockIds] = useState<string[]>(() => playable.slice(0, 3).map((x) => x.id));
+  useEffect(() => {
+    setDockIds([...playable].sort(() => Math.random() - 0.5).slice(0, 3).map((x) => x.id));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const dockStations = dockIds.map((id) => playable.find((x) => x.id === id)).filter((x): x is Station => !!x);
 
   const q = query.trim().toLowerCase();
   const visible = stations.filter((s) => {
@@ -163,6 +168,7 @@ export default function Player({ stations, categories }: { stations: Station[]; 
     window.scrollTo({ top: 0, behavior: "smooth" }); // bring the record into view
     setNp(null);
     lastSong.current = 0;
+    setDockIds((d) => [s.id, ...d.filter((id) => id !== s.id)].slice(0, 3));
     setCurrent(s);
     const a = audioRef.current!;
     // Direct connection skips our server hop; the proxy is the fallback (see onError).
