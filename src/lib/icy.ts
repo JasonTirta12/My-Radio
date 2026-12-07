@@ -54,9 +54,22 @@ export function splitTitle(raw: string): { artist: string | null; title: string 
   return { artist: null, title: raw };
 }
 
-/** Titles that are really station idents/ads, not songs. */
+/** Titles that are really station idents/slogans/ads, not songs. */
+const NOT_SONG = [
+  /^(unknown|n\/a|-|live|radio|iklan|ads?|jingle)$/,
+  /hit music station/, // "Indonesian No.1 Hit Music Station"
+  /\bno\.?\s?1\b.*\b(station|radio|music)\b/,
+  /\btop radio\b/, // "Top Radio in Jakarta"
+  /\bradio (in|di) jakarta\b/,
+  /\bjakarta\b.*\bradio\b|\bradio\b.*\bjakarta\b/,
+  /\b(prambors|jak ?fm|hard ?rock ?fm|the rockin life|gen ?fm|delta ?fm|trax ?fm)\b/,
+  /\b\d{2,3}([.,]\d)?\s?fm\b/, // "102.2 FM", "Jak 101 FM"
+  /\bjak\b.*\b10[01]\b|\bjak\s?10[01]/, // "Jak 101", "Jak101 FM"
+  /\b(live streaming|now playing|commercial break|station id)\b/,
+];
+
 export function looksLikeSong(raw: string | null): raw is string {
   if (!raw) return false;
-  const t = raw.toLowerCase();
-  return !/^(unknown|n\/a|-|live|radio|iklan|ads?|jingle)$/.test(t) && t.length > 2;
+  const t = raw.toLowerCase().trim();
+  return t.length > 2 && !NOT_SONG.some((r) => r.test(t));
 }

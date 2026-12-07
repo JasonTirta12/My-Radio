@@ -37,19 +37,22 @@ async function deezer(term: string, title: string, artist: string | null): Promi
   return hit ? { cover: hit.album?.cover_xl ?? hit.album?.cover_big, album: hit.album?.title, url: hit.link } : null;
 }
 
-async function search(artist: string | null, rawTitle: string): Promise<SongInfo | null> {
+/** { hit, errored }: errored = every request failed (network), so "no match" can't be trusted. */
+async function search(artist: string | null, rawTitle: string): Promise<{ hit: SongInfo | null; errored: boolean }> {
   const title = cleanTitle(rawTitle) || rawTitle;
   const main = artist ? mainArtist(artist) : null;
   const terms = Array.from(new Set([[artist, title].filter(Boolean).join(" "), [main, title].filter(Boolean).join(" "), title]));
+  let ok = 0;
   for (const source of [itunes, deezer]) {
     for (const term of terms) {
       try {
         const r = await source(term, title, artist);
-        if (r?.cover) return r;
+        ok++;
+        if (r?.cover) return { hit: r, errored: false };
       } catch {}
     }
   }
-  return null;
+  return { hit: null, errored: ok === 0 };
 }
 
 /**
@@ -57,16 +60,21 @@ async function search(artist: string | null, rawTitle: string): Promise<SongInfo
  * Some stations send "Song - Artist" instead of "Artist - Song", so if the normal order
  * finds nothing we try it reversed and report `swapped: true`.
  */
-export async function lookupSong(artist: string | null, title: string): Promise<SongInfo | null> {
+export async function lookupSong(artist: string | null, title: string): Promise<SongInfo | null | "error"> {
   const key = `${artist ?? ""}|${title}`.toLowerCase();
   if (cache.has(key)) return cache.get(key)!;
 
-  let result = await search(artist, title);
-  if (!result && artist) {
+  let { hit, errored } = await search(artist, title);
+  if (!hit && artist) {
     const rev = await search(title, artist);
-    if (rev) result = { ...rev, swapped: true };
+    errored = errored && rev.errored;
+    if (rev.hit) hit = { ...rev.hit, swapped: true };
   }
-  // Don't cache misses forever: a transient network failure shouldn't stick.
-  if (result) cache.set(key, result);
-  return result;
+  if (hit) {
+    cache.set(key, hit);
+    return hit;
+  }
+  if (errored) return "error"; // network down: don't judge the title
+  cache.set(key, null); // searched fine, genuinely not a known song (slogan, jingle…)
+  return null;
 }
