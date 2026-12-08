@@ -139,11 +139,16 @@ export default function Player({ stations, categories }: { stations: Station[]; 
     });
   }
 
-  // Dock: 3 random stations at start; the station you play jumps to the far left.
+  // Dock: favorites first (random among them), then random others, 3 at start; the station you play jumps to the far left.
   const playable = stations.filter((x) => x.streamUrl);
   const [dockIds, setDockIds] = useState<string[]>(() => playable.slice(0, 3).map((x) => x.id));
   useEffect(() => {
-    setDockIds([...playable].sort(() => Math.random() - 0.5).slice(0, 3).map((x) => x.id));
+    let f: string[] = [];
+    try { f = JSON.parse(localStorage.getItem("favs") ?? "[]"); } catch {}
+    const shuffle = <T,>(a: T[]) => [...a].sort(() => Math.random() - 0.5);
+    const fav = shuffle(playable.filter((x) => f.includes(x.id)));
+    const rest = shuffle(playable.filter((x) => !f.includes(x.id)));
+    setDockIds([...fav, ...rest].slice(0, 3).map((x) => x.id));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const dockStations = dockIds.map((id) => playable.find((x) => x.id === id)).filter((x): x is Station => !!x);
