@@ -394,3 +394,9 @@ body { overflow-x:clip; }
 /* station logos fill the round chip */
 .chip-logo img { object-fit:cover; padding:0; background:transparent; }
 .chip-logo img[src$="jak.png"] { object-fit:contain; padding:2px; background:#fff; }
+
+/* lyrics on/off */
+.apple-row { display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; }
+.ly-toggle { display:inline-flex; align-items:center; gap:6px; padding:6px 12px; border-radius:999px; border:1px solid rgba(255,255,255,.2); background:rgba(255,255,255,.08); color:rgba(255,255,255,.75); font:inherit; font-size:12.5px; font-weight:600; cursor:pointer; }
+.ly-toggle:hover { background:rgba(255,255,255,.16); color:#fff; }
+.ly-toggle.on { background:var(--accent); border-color:var(--accent); color:#141414; }

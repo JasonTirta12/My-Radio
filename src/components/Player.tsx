@@ -45,6 +45,7 @@ const ago = (t: number) => {
 export default function Player({ stations, categories }: { stations: Station[]; categories: string[] }) {
   const audioRef = useRef<HTMLAudioElement>(null);
   const triedProxy = useRef(false);
+  const dropped = useRef(false); // stream connection closed while paused
   const [current, setCurrent] = useState<Station | null>(null);
   const [playing, setPlaying] = useState(false);
   const [np, setNp] = useState<NowPlaying | null>(null);
@@ -60,6 +61,11 @@ export default function Player({ stations, categories }: { stations: Station[]; 
   const [error, setError] = useState<string | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [lyrics, setLyrics] = useState<string | null>(null);
+  const [showLyrics, setShowLyrics] = useState(true);
+  useEffect(() => { setShowLyrics(localStorage.getItem("lyrics") !== "off"); }, []);
+  function toggleLyrics() {
+    setShowLyrics((v) => { localStorage.setItem("lyrics", v ? "off" : "on"); return !v; });
+  }
   const [lyDone, setLyDone] = useState(false); // lyrics lookup finished
   const [synced, setSynced] = useState<{ t: number; text: string }[] | null>(null);
   const songStart = useRef<number | null>(null); // wall-clock ms when the current song began (null = unknown)
@@ -170,8 +176,13 @@ export default function Player({ stations, categories }: { stations: Station[]; 
     lastSong.current = 0;
     setDockIds((d) => [s.id, ...d.filter((id) => id !== s.id)].slice(0, 3));
     setCurrent(s);
+    connect(s);
+  }
+
+  // (Re)open the live stream from "now". Direct connection skips our server hop; the proxy is the fallback (see onError).
+  function connect(s: Station) {
     const a = audioRef.current!;
-    // Direct connection skips our server hop; the proxy is the fallback (see onError).
+    dropped.current = false;
     triedProxy.current = !s.streamUrl.startsWith("https://");
     a.src = triedProxy.current ? `/api/stream/${s.id}` : s.streamUrl;
     a.load();
@@ -181,11 +192,20 @@ export default function Player({ stations, categories }: { stations: Station[]; 
     });
   }
 
+  // Pausing a live stream must not keep buffering: close the connection so resuming jumps to the live position.
+  function drop() {
+    const a = audioRef.current;
+    if (!a || dropped.current) return;
+    dropped.current = true;
+    a.removeAttribute("src");
+    a.load();
+  }
+
   function toggle() {
     const a = audioRef.current;
     if (!a || !current) return;
-    if (a.paused) a.play();
-    else a.pause();
+    if (a.paused) connect(current); // resume = back to live, nothing buffered
+    else { a.pause(); drop(); }
   }
 
   useEffect(() => {
@@ -256,7 +276,7 @@ export default function Player({ stations, categories }: { stations: Station[]; 
     setSynced(null);
     setLyDone(false);
     setActiveLine(-1);
-    if (!lyKey || style !== "normal") return;
+    if (!lyKey || style !== "normal" || !showLyrics) return;
     const [artist, ...t] = lyKey.split("|");
     const ctl = new AbortController();
     fetch(`/api/lyrics?artist=${encodeURIComponent(artist)}&title=${encodeURIComponent(t.join("|"))}`, { signal: ctl.signal })
@@ -268,7 +288,7 @@ export default function Player({ stations, categories }: { stations: Station[]; 
       })
       .catch((e) => { if (e?.name !== "AbortError") setLyDone(true); });
     return () => ctl.abort();
-  }, [lyKey, style]);
+  }, [lyKey, style, showLyrics]);
 
   // Follow the song: highlight the line that matches the estimated playback position.
   useEffect(() => {
@@ -296,6 +316,8 @@ export default function Player({ stations, categories }: { stations: Station[]; 
       artist: np?.artist ?? `${current.name} ${current.frequency}`,
       artwork: np?.cover ? [{ src: `${location.origin}${proxied(np.cover)}`, sizes: "600x600" }] : [],
     });
+    navigator.mediaSession.setActionHandler("play", () => toggleRef.current());
+    navigator.mediaSession.setActionHandler("pause", () => toggleRef.current());
   }, [current, np]);
 
   return (
@@ -363,7 +385,7 @@ export default function Player({ stations, categories }: { stations: Station[]; 
         )}
 
         {style === "normal" && (
-        <section ref={heroRef} className={`hero apple ${current ? "" : "idle"} ${!lyrics && !synced && (lyDone || !lyKey) ? "solo" : ""}`}>
+        <section ref={heroRef} className={`hero apple ${current ? "" : "idle"} ${!showLyrics || (!lyrics && !synced && (lyDone || !lyKey)) ? "solo" : ""}`}>
           {current && <div className="apple-bg" style={np?.cover ? { backgroundImage: `url(${proxied(np.cover)})` } : undefined} />}
           <div className="apple-left">
             <div className="apple-art"><Art cover={np?.cover} logo={current?.logo} ini={current ? current.name[0] : "♪"} /></div>
@@ -372,7 +394,13 @@ export default function Player({ stations, categories }: { stations: Station[]; 
               <p>{current ? (np?.artist ? nice(np.artist) : np ? `${current.name} ${current.frequency}` : "") : "Choose one below"}</p>
               {error && <p className="err">{error}</p>}
             </div>
-            <div className="apple-badge"><span className={`eq ${playing ? "on" : ""}`}><i /><i /><i /><i /></span>{current ? `${playing ? "Live" : "Paused"} · ${current.name} ${current.frequency}` : "Radio Kita"}</div>
+            <div className="apple-row">
+              <div className="apple-badge"><span className={`eq ${playing ? "on" : ""}`}><i /><i /><i /><i /></span>{current ? `${playing ? "Live" : "Paused"} · ${current.name} ${current.frequency}` : "Radio Kita"}</div>
+              <button className={`ly-toggle ${showLyrics ? "on" : ""}`} onClick={toggleLyrics} aria-pressed={showLyrics} title={showLyrics ? "Hide lyrics" : "Show lyrics"}>
+                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden><path d="M4 6h16M4 12h16M4 18h9" /></svg>
+                Lyrics
+              </button>
+            </div>
             <div className="apple-ctrl">
               <button className="big" onClick={toggle} disabled={!current} aria-label={playing ? "Pause" : "Play"}>
                 {playing ? (
@@ -395,7 +423,7 @@ export default function Player({ stations, categories }: { stations: Station[]; 
               ))}
             </div>
           </div>
-          {(lyrics || synced) && (
+          {showLyrics && (lyrics || synced) && (
           <div className="apple-lyrics-wrap">
             {synced && (
               <div className="ly-tools">
@@ -539,8 +567,8 @@ export default function Player({ stations, categories }: { stations: Station[]; 
         )}
       </section>
 
-      <audio preload="none" ref={audioRef} onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)} onError={() => {
-          if (!current) return;
+      <audio preload="none" ref={audioRef} onPlay={() => setPlaying(true)} onPause={() => { setPlaying(false); drop(); }} onError={() => {
+          if (!current || dropped.current) return;
           if (!triedProxy.current) {
             triedProxy.current = true;
             const a = audioRef.current!;
