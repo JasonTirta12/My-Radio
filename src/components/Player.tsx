@@ -179,7 +179,12 @@ export default function Player({ stations, categories }: { stations: Station[]; 
     window.scrollTo({ top: 0, behavior: "smooth" }); // bring the record into view
     setNp(null);
     lastSong.current = 0;
-    setDockIds((d) => [s.id, ...d.filter((id) => id !== s.id)].slice(0, 3));
+    setDockIds((d) => {
+      const pool = [...d, ...playable.map((x) => x.id)].filter((id, i, a) => id !== s.id && a.indexOf(id) === i);
+      const fav = pool.filter((id) => favs.includes(id));
+      const rest = pool.filter((id) => !favs.includes(id));
+      return [s.id, ...fav, ...rest].slice(0, 3);
+    });
     setCurrent(s);
     connect(s);
   }
